@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Moonboard 2.0 ULTRA — marketdata.app lab</title>
+<style>
+  :root{
+    --bg:#07090d;--panel-solid:#121826;--border:rgba(255,255,255,.07);--border-2:rgba(255,255,255,.12);
+    --text:#e8edf6;--muted:#8b97ad;--dim:#5b6678;--up:#2ee6a6;--accent:#5b8cff;--accent-2:#b07cff;
+    --chip:rgba(255,255,255,.06);--mono:"SF Mono","JetBrains Mono",ui-monospace,monospace;
+    --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    --grad:linear-gradient(165deg,rgba(255,255,255,.045),rgba(20,26,38,.5) 62%);
+    --shadow:0 10px 26px -20px rgba(0,0,0,.9);--inset:inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:
+    radial-gradient(1200px 600px at 70% -10%,rgba(91,140,255,.12),transparent 60%),
+    radial-gradient(900px 500px at 0% 0%,rgba(176,124,255,.10),transparent 55%),var(--bg);
+    color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:760px;margin:0 auto;padding:48px 20px 80px}
+  .dot{width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff,var(--accent));
+    box-shadow:0 0 16px var(--accent);display:inline-block;vertical-align:middle;margin-right:10px}
+  h1{font-size:30px;font-weight:800;letter-spacing:-.3px;margin:0 0 6px}
+  .sub{color:var(--muted);font-size:15px;line-height:1.5;margin:0 0 28px}
+  .tag{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--accent-2);
+    border:1px solid var(--border-2);border-radius:999px;padding:3px 10px;background:var(--chip)}
+  .cards{display:grid;gap:14px;grid-template-columns:1fr 1fr}
+  @media(max-width:560px){.cards{grid-template-columns:1fr}}
+  .card{display:block;background:var(--grad),var(--panel-solid);border:1px solid var(--border);
+    border-radius:18px;box-shadow:var(--shadow),var(--inset);padding:20px;transition:border-color .15s,transform .1s}
+  .card:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .card h2{margin:0 0 6px;font-size:18px}
+  .card p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+  .card .go{margin-top:14px;font-size:13px;font-weight:700;color:var(--accent)}
+  .links{display:grid;gap:10px;margin-top:14px;grid-template-columns:1fr 1fr}
+  @media(max-width:560px){.links{grid-template-columns:1fr}}
+  .mini{background:var(--chip);border:1px solid var(--border-2);border-radius:12px;padding:13px 15px;font-size:13px}
+  .mini b{color:var(--text)} .mini span{color:var(--muted)}
+  h3{margin:34px 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.4px;color:var(--dim)}
+  .note{color:var(--dim);font-size:12px;line-height:1.6;margin-top:30px}
+  code{font-family:var(--mono);background:var(--chip);border:1px solid var(--border-2);border-radius:6px;padding:1px 6px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div style="margin-bottom:18px"><span class="tag">Moonboard 2.0 ULTRA · lab</span></div>
+  <h1><span class="dot"></span>marketdata.app lab</h1>
+  <p class="sub">A live playground to see marketdata.app's data, judge it against Webull, and prototype
+    the next-gen Moonboard desk. Paste your token inside, or just browse <b>AAPL</b> token-free.</p>
+
+  <div class="cards">
+    <a class="card" href="dashboard.html">
+      <h2>📊 Eval Dashboard</h2>
+      <p>Live prices, charts, quotes, earnings, news, market status. Ticker search, latency + speed
+         vs Webull, credit meter, and a capability matrix. Has the <b>⬇ Capture</b> button.</p>
+      <div class="go">Open dashboard →</div>
+    </a>
+    <a class="card" href="setups.html">
+      <h2>🎯 Setups Board</h2>
+      <p>Ranked, tappable tickers → a stock-detail sheet with live data + "why it goes up" thesis
+         cards. A preview of how the new data feels inside a real product surface.</p>
+      <div class="go">Open setups →</div>
+    </a>
+  </div>
+
+  <h3>The thinking</h3>
+  <div class="links">
+    <a class="mini" href="docs/marketdata-app-evaluation.md"><b>Evaluation</b> <span>— honest verdict: complement Webull, not replace</span></a>
+    <a class="mini" href="docs/marketdata-app-agent-wiring.md"><b>Agent rewiring</b> <span>— run the desk all day for fewer tokens</span></a>
+    <a class="mini" href="agent.md"><b>agent.md</b> <span>— evaluator + architect specs</span></a>
+    <a class="mini" href="tools.md"><b>tools.md</b> <span>— data contract + credit budget math</span></a>
+  </div>
+
+  <p class="note">
+    Personal eval tool — not for redistributing market data to others. Your token lives only in this
+    browser (<code>localStorage</code>); it's never sent anywhere but marketdata.app and never
+    committed. Single-IP rule: don't run <code>probe.py</code> against the same key from another device
+    at the same time. HTTP 203 = success (cache tier). See <code>DEPLOY.md</code> before hosting.
+  </p>
+</div>
+</body>
+</html>

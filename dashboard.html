@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>marketdata.app — eval dashboard · Moonboard</title>
+<script src="https://unpkg.com/lightweight-charts@4/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  /* Moonboard "sleek-terminal" palette (mirrors backend/app/static/styles.css) */
+  :root{
+    --bg:#07090d; --bg-2:#0c1018; --panel-solid:#121826;
+    --border:rgba(255,255,255,.07); --border-2:rgba(255,255,255,.12);
+    --text:#e8edf6; --muted:#8b97ad; --dim:#5b6678;
+    --up:#2ee6a6; --down:#ff5d73; --accent:#5b8cff; --accent-2:#b07cff; --warn:#ffd166;
+    --chip:rgba(255,255,255,.06);
+    --mono:"SF Mono","JetBrains Mono","Roboto Mono",ui-monospace,monospace;
+    --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    --grad:linear-gradient(165deg,rgba(255,255,255,.045),rgba(20,26,38,.5) 62%);
+    --shadow:0 10px 26px -20px rgba(0,0,0,.9); --inset:inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:
+    radial-gradient(1200px 600px at 70% -10%,rgba(91,140,255,.10),transparent 60%),
+    radial-gradient(900px 500px at 0% 0%,rgba(176,124,255,.08),transparent 55%),var(--bg);
+    color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-decoration:none}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .up{color:var(--up)} .down{color:var(--down)} .muted{color:var(--muted)} .dim{color:var(--dim)}
+  .wrap{max-width:1180px;margin:0 auto;padding:18px 18px 80px}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.2px;font-size:18px}
+  .dot{width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff,var(--accent));
+    box-shadow:0 0 14px var(--accent)}
+  .tag{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--accent-2);
+    border:1px solid var(--border-2);border-radius:999px;padding:3px 9px;background:var(--chip)}
+  .spacer{flex:1}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input,select,button{font-family:var(--sans);font-size:13px;color:var(--text);
+    background:var(--panel-solid);border:1px solid var(--border-2);border-radius:10px;padding:8px 10px;outline:none}
+  input{min-width:120px} input::placeholder{color:var(--dim)}
+  input:focus,select:focus{border-color:var(--accent)}
+  button{cursor:pointer;background:var(--grad),var(--panel-solid);transition:border-color .14s,transform .08s}
+  button:hover{border-color:var(--accent)} button:active{transform:translateY(1px)}
+  button.primary{background:linear-gradient(165deg,#2b3c66,#1a2540);border-color:#3a4f86;font-weight:700}
+  .grid{display:grid;gap:14px;grid-template-columns:repeat(12,1fr)}
+  .card{background:var(--grad),var(--panel-solid);border:1px solid var(--border);border-radius:18px;
+    box-shadow:var(--shadow),var(--inset);padding:16px}
+  .card h2{margin:0 0 4px;font-size:13px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:var(--muted);
+    display:flex;align-items:center;gap:8px}
+  .card h2 .win{font-size:10px;color:#07140f;background:var(--up);border-radius:999px;padding:2px 7px;font-weight:800;
+    letter-spacing:.3px}
+  .card .sub{font-size:11px;color:var(--dim);margin-bottom:10px}
+  .col-12{grid-column:span 12} .col-8{grid-column:span 8} .col-6{grid-column:span 6} .col-4{grid-column:span 4}
+  @media(max-width:900px){.col-8,.col-6,.col-4{grid-column:span 12}}
+  .banner{border-radius:14px;padding:11px 14px;margin-bottom:14px;font-size:13px;display:flex;gap:10px;align-items:center;
+    border:1px solid var(--border-2);background:var(--chip)}
+  .banner.warn{border-color:rgba(255,209,102,.4);background:rgba(255,209,102,.08);color:#ffe7a6}
+  .pricestrip{display:flex;gap:10px;flex-wrap:wrap}
+  .ptile{flex:1;min-width:150px;background:var(--chip);border:1px solid var(--border-2);border-radius:12px;padding:11px 13px}
+  .ptile .sym{font-weight:800;font-size:15px} .ptile .px{font-size:22px;margin-top:2px}
+  .ptile .chg{font-size:12px;margin-top:3px} .ptile .fresh{font-size:10px;margin-top:6px}
+  .pill{display:inline-block;font-size:10px;font-weight:700;border-radius:999px;padding:2px 7px;letter-spacing:.3px}
+  .pill.live{color:#07140f;background:var(--up)} .pill.delay{color:#1a1206;background:var(--warn)}
+  .pill.stale{color:#fff;background:var(--down)}
+  .reschips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .reschips button{padding:5px 11px;font-size:12px;border-radius:999px}
+  .reschips button.on{background:linear-gradient(165deg,#2b3c66,#1a2540);border-color:var(--accent);color:#fff;font-weight:700}
+  #chart{width:100%;height:340px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--border)}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--dim);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.3px}
+  td.num{font-family:var(--mono)}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}
+  .kv .k{color:var(--muted)} .kv .v{text-align:right;font-family:var(--mono)}
+  .newsitem{padding:10px 0;border-bottom:1px solid var(--border)}
+  .newsitem a{font-weight:600;font-size:13px;line-height:1.35;display:block}
+  .newsitem .meta{font-size:11px;color:var(--dim);margin-top:3px}
+  .newsitem p{font-size:12px;color:var(--muted);margin:6px 0 0;line-height:1.45;max-height:3.2em;overflow:hidden}
+  .matrix td,.matrix th{text-align:left}
+  .matrix .y{color:var(--up);font-weight:700} .matrix .n{color:var(--down);font-weight:700}
+  .matrix .p{color:var(--warn);font-weight:700}
+  .matrix tr.hi{background:rgba(46,230,166,.06)}
+  .meter{height:10px;border-radius:999px;background:var(--chip);overflow:hidden;border:1px solid var(--border-2)}
+  .meter > i{display:block;height:100%;background:linear-gradient(90deg,var(--up),var(--accent))}
+  .err{color:var(--down);font-size:12px;font-family:var(--mono);white-space:pre-wrap}
+  .stbadge{font-size:22px;font-weight:800} .ok{color:var(--up)} .closed{color:var(--down)}
+  .lat{margin-left:auto;font-size:10px;font-weight:700;font-family:var(--mono);letter-spacing:.2px;
+    border:1px solid var(--border-2);border-radius:999px;padding:2px 7px;color:var(--muted)}
+  .lat.fast{color:var(--up);border-color:rgba(46,230,166,.4)}
+  .lat.mid{color:var(--warn);border-color:rgba(255,209,102,.4)}
+  .lat.slow{color:var(--down);border-color:rgba(255,93,115,.4)}
+  .lat .c203{color:var(--accent)}
+  .speedrow{display:flex;justify-content:space-between;font-size:12px;font-family:var(--mono);padding:3px 0}
+  .speedrow .k{color:var(--muted);font-family:var(--sans)}
+  .foot{margin-top:18px;font-size:11px;color:var(--dim);line-height:1.6}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="dot"></span>
+    <span class="brand">marketdata.app <span class="muted" style="font-weight:500">eval</span></span>
+    <span class="tag">vs Webull</span>
+    <span class="spacer"></span>
+    <div class="controls">
+      <input id="search" placeholder="🔎 Search ticker (e.g. NVDA)" autocomplete="off" spellcheck="false" style="width:190px" />
+      <button id="searchbtn">Look up</button>
+      <a href="setups.html" style="align-self:center;font-size:12px;font-weight:600">Setups board →</a>
+    </div>
+  </header>
+  <div class="controls" style="margin-bottom:14px;gap:8px">
+      <input id="token" type="password" placeholder="Bearer token (stored locally)" autocomplete="off" />
+      <input id="symbols" placeholder="AAPL,MSFT,NVDA" value="AAPL,MSFT,NVDA" style="width:170px" />
+      <button class="primary" id="run">Fetch live</button>
+      <button id="loadsample">Load sample JSON</button>
+      <button id="capture" title="Download everything this session saw — hand it back to Claude for a data-backed verdict">⬇ Capture</button>
+      <span id="capstat" class="muted" style="font-size:12px;align-self:center">0 calls recorded</span>
+      <input id="filein" type="file" accept="application/json" class="hidden" />
+  </div>
+
+  <div id="banner" class="banner warn">
+    <b>Trial caveat:</b><span id="bannertext">On the Trader <i>Trial</i>, most stock data is 24h-delayed
+    and premium endpoints are AAPL-only — only <code>/stocks/prices</code> is documented as real-time for all plans.
+    Fetch live and watch the freshness pills below to see what your key actually returns.</span>
+  </div>
+
+  <div class="grid">
+    <!-- Real-time prices -->
+    <div class="card col-8">
+      <h2>Real-Time Prices <span class="muted" style="font-weight:500;text-transform:none">· SmartMid</span><span class="lat" id="lat-prices">—</span></h2>
+      <div class="sub">/v1/stocks/prices/ — the one real-time stock endpoint, all plans, no entitlement. 1 credit/symbol.<br>
+        <b>SmartMid</b> = IEX-derived real-time fair value (not the consolidated NBBO last); the one price signal that's redistribution-licensed.</div>
+      <div id="prices" class="pricestrip"><span class="dim">Enter a token (or load sample) and Fetch.</span></div>
+    </div>
+
+    <!-- Market status + credit meter -->
+    <div class="card col-4">
+      <h2>Market Status<span class="lat" id="lat-status">—</span></h2>
+      <div class="sub">/v1/markets/status/</div>
+      <div id="status"><span class="dim">—</span></div>
+      <h2 style="margin-top:16px">Credit Budget</h2>
+      <div class="sub">Trader = 100,000/day, resets 9:30 ET</div>
+      <div class="meter"><i id="meterbar" style="width:0%"></i></div>
+      <div id="creditline" class="muted" style="font-size:12px;margin-top:7px">No calls yet.</div>
+      <h2 style="margin-top:16px">Response Speed</h2>
+      <div class="sub">REST round-trip per call. <span class="num" style="color:var(--accent)">203</span> = cache tier (faster).</div>
+      <div class="speedrow"><span class="k">Last</span><span id="sp-last">—</span></div>
+      <div class="speedrow"><span class="k">Average</span><span id="sp-avg">—</span></div>
+      <div class="speedrow"><span class="k">Min / Max</span><span id="sp-minmax">—</span></div>
+      <div class="speedrow"><span class="k">Calls (200/203)</span><span id="sp-n">—</span></div>
+      <div class="dim" style="font-size:11px;margin-top:8px;line-height:1.5">
+        Transport speed is the <b>same on trial &amp; full Trader</b> — only data <i>freshness</i> changes.
+        vs Webull: this is a REST round-trip; Webull’s MQTT push is ~0ms for live ticks once subscribed,
+        but needs the stream + paid sub to exist.
+      </div>
+    </div>
+
+    <!-- Candle chart -->
+    <div class="card col-8">
+      <h2>Historical Candles <span class="win">Webull gap</span><span class="lat" id="lat-candles">—</span></h2>
+      <div class="sub">/v1/stocks/candles/ — splits-adjusted, deep history, 1 credit / 1000 candles. No range cap on daily.</div>
+      <div class="reschips" id="reschips">
+        <button data-res="1">1m</button><button data-res="5">5m</button><button data-res="15">15m</button>
+        <button data-res="H">1H</button><button data-res="D" class="on">1D</button><button data-res="W">1W</button>
+      </div>
+      <div id="chart"></div>
+      <div id="charterr" class="err"></div>
+    </div>
+
+    <!-- Quote -->
+    <div class="card col-4">
+      <h2>Quote <span class="muted" style="font-weight:500;text-transform:none">· delayed</span><span class="lat" id="lat-quote">—</span></h2>
+      <div class="sub">/v1/stocks/quotes/ — bid/ask/last/52wk. 15-min delayed at best.</div>
+      <div id="quote" class="kv"><span class="dim">—</span></div>
+    </div>
+
+    <!-- Earnings -->
+    <div class="card col-6">
+      <h2>Earnings <span class="win">Webull gap</span><span class="lat" id="lat-earnings">—</span></h2>
+      <div class="sub">/v1/stocks/earnings/ — reported vs estimated EPS + forward calendar.</div>
+      <div id="earnings"><span class="dim">—</span></div>
+    </div>
+
+    <!-- News -->
+    <div class="card col-6">
+      <h2>News <span class="win">Webull gap</span><span class="lat" id="lat-news">—</span></h2>
+      <div class="sub">/v1/stocks/news/ — headlines + content (beta). Not in the Webull SDK surface.</div>
+      <div id="news"><span class="dim">—</span></div>
+    </div>
+
+    <!-- Comparison matrix -->
+    <div class="card col-12">
+      <h2>marketdata.app vs Webull — capability matrix</h2>
+      <div class="sub">Highlighted rows = where marketdata.app does something Webull lacks or does unreliably.</div>
+      <table class="matrix">
+        <thead><tr><th>Capability</th><th>marketdata.app</th><th>Webull OpenAPI</th><th>Take</th></tr></thead>
+        <tbody>
+          <tr class="hi"><td>News feed</td><td class="y">Yes — per-symbol headlines+content</td><td class="n">Not in SDK surface / unreliable</td><td>marketdata wins. Net-new for Moonboard.</td></tr>
+          <tr class="hi"><td>Deep historical candles</td><td class="y">Full history, splits-adjusted, 1cr/1000</td><td class="p">Bars exist but shallow & MD-sub gated</td><td>marketdata wins — cleaner, cheaper, deeper.</td></tr>
+          <tr class="hi"><td>Earnings calendar (EPS, fwd dates)</td><td class="y">Yes — reported/estimated/surprise</td><td class="n">No clean equivalent</td><td>marketdata wins. Net-new.</td></tr>
+          <tr class="hi"><td>Entitlement friction</td><td class="y">/prices real-time for all, no UTP dance</td><td class="n">Paid LV1/LV2 sub; 403s when off</td><td>marketdata wins — no paid quote sub needed.</td></tr>
+          <tr><td>Real-time last/bid/ask</td><td class="p">Mid (SmartMid) real-time; bid/ask delayed</td><td class="y">Real-time L1 w/ paid sub</td><td>Webull better for true bid/ask tape.</td></tr>
+          <tr><td>Streaming push (live tape)</td><td class="n">None — REST polling only</td><td class="y">MQTT push, near-instant</td><td>Webull wins. Keep it for live ticks.</td></tr>
+          <tr><td>Level-2 depth / order book</td><td class="n">No</td><td class="y">Yes (LV2 sub)</td><td>Webull wins.</td></tr>
+          <tr><td>Screener / top movers</td><td class="n">No</td><td class="y">gainers/losers/active</td><td>Webull wins.</td></tr>
+          <tr><td>Account / holdings / execution</td><td class="n">N/A</td><td class="y">Source of truth</td><td>Webull only — unaffected.</td></tr>
+          <tr><td>Integration effort</td><td class="y">Plain REST + CORS + batch</td><td class="p">SDK + HMAC + MQTT</td><td>marketdata simpler.</td></tr>
+          <tr><td>Cost model</td><td class="p">100k credits/day (poll burns it)</td><td class="p">Paid MD subscription</td><td>Depends on usage; see eval doc.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="foot">
+    Personal/local eval tool — marketdata.app permits CORS for personal browser dashboards (not redistribution).
+    Single-IP rule: don't run <code>probe.py</code> against the same key from another IP at the same time.
+    HTTP 203 is treated as success. Token is kept in <code>localStorage</code> only and never committed.
+    Credit headers may be hidden by CORS; when so, the meter shows a client-side <i>estimate</i>.
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const BASE = "https://api.marketdata.app";
+const tokenEl = $("#token"), symEl = $("#symbols");
+tokenEl.value = localStorage.getItem("md_token") || "";
+symEl.value = localStorage.getItem("md_symbols") || symEl.value;
+tokenEl.addEventListener("change", () => localStorage.setItem("md_token", tokenEl.value.trim()));
+symEl.addEventListener("change", () => localStorage.setItem("md_symbols", symEl.value.trim()));
+
+let RES = "D";           // current chart resolution
+let OFFLINE = null;      // loaded sample_data.json (offline mode)
+let creditsEstimate = 0; // client-side fallback tally
+const CREDIT_LIMIT = 100000;
+const SPEED = {samples:[], last:null, n200:0, n203:0}; // latency instrumentation
+
+function latClass(ms){ return ms < 150 ? "fast" : ms < 500 ? "mid" : "slow"; }
+function setLat(label, ms, status){
+  const el = document.getElementById("lat-"+label); if(!el) return;
+  el.className = "lat " + latClass(ms);
+  el.innerHTML = `${Math.round(ms)}ms${status===203?' <span class="c203">203</span>':''}`;
+}
+function recordSpeed(ms, status){
+  SPEED.samples.push(ms); SPEED.last = ms;
+  if (status===203) SPEED.n203++; else SPEED.n200++;
+  const s = SPEED.samples, avg = s.reduce((a,b)=>a+b,0)/s.length;
+  $("#sp-last").textContent = `${Math.round(SPEED.last)} ms`;
+  $("#sp-avg").textContent  = `${Math.round(avg)} ms`;
+  $("#sp-minmax").textContent = `${Math.round(Math.min(...s))} / ${Math.round(Math.max(...s))} ms`;
+  $("#sp-n").textContent = `${s.length}  (${SPEED.n200}/${SPEED.n203})`;
+}
+
+// ---- Capture bridge: record every real API call so it can be exported and
+//      handed back to Claude for a DATA-BACKED verdict (the sandbox can't reach the host). ----
+const CAPTURE = {calls:[]};
+function rlHeaders(h){
+  const o={};
+  for (const k of ["X-Api-Ratelimit-Limit","X-Api-Ratelimit-Remaining","X-Api-Ratelimit-Reset","X-Api-Ratelimit-Consumed"]){
+    const v=h.get(k); if(v!==null) o[k.replace("X-Api-Ratelimit-","").toLowerCase()]=v;
+  }
+  return o;
+}
+function capEpoch(body){
+  if(!body||typeof body!=="object") return null;
+  let u=body.updated; if(Array.isArray(u)) u=u[0];
+  const n=Number(u); return isNaN(n)?null:n;
+}
+function recordCapture(rec){
+  rec.id = CAPTURE.calls.length+1;
+  CAPTURE.calls.push(rec);
+  const n=CAPTURE.calls.length, errs=CAPTURE.calls.filter(c=>!c.ok).length;
+  $("#capstat").textContent = `${n} call${n===1?"":"s"} recorded${errs?` · ${errs} err`:""}`;
+}
+function downloadCapture(){
+  if(!CAPTURE.calls.length){ alert("Nothing recorded yet. Hit Fetch live (with your token) first."); return; }
+  const lat = CAPTURE.calls.filter(c=>c.latencyMs!=null).map(c=>c.latencyMs);
+  const summary = {
+    totalCalls: CAPTURE.calls.length,
+    ok: CAPTURE.calls.filter(c=>c.ok).length,
+    errors: CAPTURE.calls.filter(c=>!c.ok).length,
+    status200: CAPTURE.calls.filter(c=>c.status===200).length,
+    status203: CAPTURE.calls.filter(c=>c.status===203).length,
+    latencyMs: lat.length?{min:Math.round(Math.min(...lat)),avg:Math.round(lat.reduce((a,b)=>a+b,0)/lat.length),max:Math.round(Math.max(...lat))}:null,
+    creditsEstimate, sawRateLimitHeaders: CAPTURE.calls.some(c=>c.rateLimit&&Object.keys(c.rateLimit).length)
+  };
+  const tok = tokenEl.value.trim();
+  const payload = {
+    _meta:{ source:"dashboard.html capture bridge", generated:new Date().toISOString(),
+      symbols:symbols(), tokenPresent:!!tok, tokenHint: tok?("len="+tok.length):"none",
+      userAgent:navigator.userAgent, note:"Real browser-side API behavior. Hand to Claude to supersede the blind eval." },
+    summary, calls: CAPTURE.calls
+  };
+  const stamp = new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");
+  const blob = new Blob([JSON.stringify(payload,null,2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `capture-${stamp}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
+}
+
+const symbols = () => symEl.value.split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
+const primary = () => symbols()[0] || "AAPL";
+const fmt = (n, d = 2) => (n === null || n === undefined || isNaN(n)) ? "—" : Number(n).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const sign = n => (n > 0 ? "+" : "");
+
+async function api(path, params, creditCost = 1, label = ""){
+  // Offline mode never hits the network.
+  if (OFFLINE) throw new Error("offline");
+  const url = new URL(BASE + path);
+  if (params) Object.entries(params).forEach(([k,v]) => url.searchParams.set(k,v));
+  const headers = {Accept:"application/json"};
+  const tok = tokenEl.value.trim();
+  if (tok) headers.Authorization = "Bearer " + tok;
+  const t0 = performance.now();
+  const base = {ts:new Date().toISOString(), endpoint:path, params:params||null, label, creditCost};
+  let resp;
+  try { resp = await fetch(url, {headers}); }
+  catch(e){ recordCapture({...base, ok:false, status:0, latencyMs:Math.round(performance.now()-t0), error:String(e.message||e)}); throw e; }
+  const ms = performance.now() - t0;
+  const rl = rlHeaders(resp.headers);
+  // 200 and 203 both = success
+  if (!(resp.status === 200 || resp.status === 203)){
+    let msg = resp.status + " " + resp.statusText; let body=null;
+    try { body = await resp.json(); if (body && body.errmsg) msg += " — " + body.errmsg; } catch(e){}
+    if (label) setLat(label, ms, resp.status);
+    recordCapture({...base, ok:false, status:resp.status, latencyMs:Math.round(ms), is203:false, rateLimit:rl, error:msg, body});
+    throw new Error(msg);
+  }
+  // latency instrumentation
+  if (label) setLat(label, ms, resp.status);
+  recordSpeed(ms, resp.status);
+  // Try real headers (often hidden by CORS); else estimate.
+  const remaining = resp.headers.get("X-Api-Ratelimit-Remaining");
+  const limit = resp.headers.get("X-Api-Ratelimit-Limit");
+  if (remaining !== null && limit !== null){
+    updateMeter(Number(limit) - Number(remaining), Number(limit), false);
+  } else {
+    creditsEstimate += creditCost;
+    updateMeter(creditsEstimate, CREDIT_LIMIT, true);
+  }
+  const body = await resp.json();
+  const ep = capEpoch(body);
+  recordCapture({...base, ok:true, status:resp.status, latencyMs:Math.round(ms), is203:resp.status===203,
+    rateLimit:rl, freshness: ep?{epoch:ep, ageSec:Math.round(Date.now()/1000-ep), cls:freshness(ep).cls}:null, body});
+  return body;
+}
+
+function updateMeter(used, limit, est){
+  const pct = Math.min(100, (used/limit)*100);
+  $("#meterbar").style.width = pct.toFixed(2) + "%";
+  $("#creditline").textContent =
+    `${used.toLocaleString()} / ${limit.toLocaleString()} used${est ? " (estimate)" : ""} — ${(limit-used).toLocaleString()} left`;
+}
+
+function freshness(epochSec){
+  if (!epochSec) return {cls:"delay", txt:"no timestamp"};
+  const age = Date.now()/1000 - Number(epochSec);
+  if (age < 120) return {cls:"live", txt:"LIVE"};
+  if (age < 20*60) return {cls:"delay", txt:`~${Math.round(age/60)}m delayed`};
+  if (age < 36*3600) return {cls:"stale", txt:`~${(age/3600).toFixed(1)}h delayed`};
+  return {cls:"stale", txt:`${(age/86400).toFixed(1)}d old`};
+}
+
+// ---------- renderers ----------
+function renderPrices(d){
+  const el = $("#prices");
+  if (!d || d.s !== "ok"){ el.innerHTML = `<span class="err">${d && d.errmsg || "no data"}</span>`; return; }
+  const syms = d.symbol || [];
+  el.innerHTML = syms.map((s,i) => {
+    const chg = d.changepct ? d.changepct[i]*100 : null;
+    const up = (chg||0) >= 0;
+    const f = freshness(d.updated && d.updated[i]);
+    return `<div class="ptile">
+      <div class="sym">${s}</div>
+      <div class="px num">${fmt(d.mid && d.mid[i])}</div>
+      <div class="chg num ${up?'up':'down'}">${sign(chg)}${fmt(chg)}%  ${d.change?`(${sign(d.change[i])}${fmt(d.change[i])})`:''}</div>
+      <div class="fresh"><span class="pill ${f.cls}">${f.txt}</span></div>
+    </div>`;
+  }).join("") || `<span class="dim">no symbols</span>`;
+}
+
+function renderQuote(d){
+  const el = $("#quote");
+  if (!d || d.s !== "ok"){ el.innerHTML = `<span class="err">${d && d.errmsg || "no data"}</span>`; return; }
+  const i = 0, f = freshness(d.updated && d.updated[i]);
+  const row = (k,v) => `<span class="k">${k}</span><span class="v">${v}</span>`;
+  const chg = d.changepct ? d.changepct[i]*100 : null;
+  el.innerHTML =
+    row("Symbol", d.symbol[i]) +
+    row("Last", fmt(d.last&&d.last[i])) +
+    row("Bid / Ask", `${fmt(d.bid&&d.bid[i])} / ${fmt(d.ask&&d.ask[i])}`) +
+    row("Mid", fmt(d.mid&&d.mid[i])) +
+    row("Change", `<span class="${(chg||0)>=0?'up':'down'}">${sign(chg)}${fmt(chg)}%</span>`) +
+    row("Volume", (d.volume&&d.volume[i]||0).toLocaleString()) +
+    (d["52weekHigh"] ? row("52w H/L", `${fmt(d["52weekHigh"][i])} / ${fmt(d["52weekLow"][i])}`) : "") +
+    row("Freshness", `<span class="pill ${f.cls}">${f.txt}</span>`);
+}
+
+function renderStatus(d){
+  const el = $("#status");
+  if (!d || d.s !== "ok"){ el.innerHTML = `<span class="err">${d && d.errmsg || "no data"}</span>`; return; }
+  const st = (d.status && d.status[d.status.length-1]) || "—";
+  el.innerHTML = `<div class="stbadge ${st==='open'?'ok':'closed'}">${st.toUpperCase()}</div>
+    <div class="dim" style="font-size:12px;margin-top:4px">US market today</div>`;
+}
+
+function renderEarnings(d){
+  const el = $("#earnings");
+  if (!d || d.s !== "ok"){ el.innerHTML = `<span class="err">${d && d.errmsg || "no data"}</span>`; return; }
+  const n = (d.fiscalYear||[]).length;
+  let rows = "";
+  for (let i = Math.max(0,n-6); i < n; i++){
+    const sp = d.surpriseEPSpct ? d.surpriseEPSpct[i]*100 : null;
+    const rep = d.reportDate ? new Date(d.reportDate[i]*1000).toLocaleDateString() : "—";
+    rows += `<tr><td>FY${d.fiscalYear[i]} Q${d.fiscalQuarter[i]}</td>
+      <td>${rep}</td>
+      <td class="num">${fmt(d.reportedEPS&&d.reportedEPS[i])}</td>
+      <td class="num">${fmt(d.estimatedEPS&&d.estimatedEPS[i])}</td>
+      <td class="num ${(sp||0)>=0?'up':'down'}">${sp===null?'—':sign(sp)+fmt(sp)+'%'}</td></tr>`;
+  }
+  el.innerHTML = `<table><thead><tr><th>Period</th><th>Report</th><th>Reported</th><th>Est.</th><th>Surprise</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderNews(d){
+  const el = $("#news");
+  if (!d || d.s !== "ok"){ el.innerHTML = `<span class="err">${d && d.errmsg || "no data"}</span>`; return; }
+  const heads = d.headline || [];
+  let html = "";
+  for (let i = 0; i < Math.min(heads.length, 6); i++){
+    const url = d.source && d.source[i];
+    const host = url ? (()=>{try{return new URL(url).hostname.replace('www.','')}catch(e){return ''}})() : "";
+    const dt = d.publicationDate ? new Date(Number(d.publicationDate[i])*1000).toLocaleDateString() : "";
+    html += `<div class="newsitem">
+      <a href="${url||'#'}" target="_blank" rel="noopener">${heads[i]}</a>
+      <div class="meta">${host} · ${dt}</div>
+      ${d.content&&d.content[i]?`<p>${(d.content[i]||'').slice(0,180)}</p>`:''}
+    </div>`;
+  }
+  el.innerHTML = html || `<span class="dim">no headlines</span>`;
+}
+
+// ---------- chart ----------
+let chart, series;
+function ensureChart(){
+  if (series) return;  // ready only once the series exists (not just the chart)
+  try{
+    if (!chart) chart = LightweightCharts.createChart($("#chart"), {
+      layout:{background:{type:'solid',color:'transparent'},textColor:'#8b97ad',fontFamily:'var(--mono)'},
+      grid:{vertLines:{color:'rgba(255,255,255,.04)'},horzLines:{color:'rgba(255,255,255,.04)'}},
+      rightPriceScale:{borderColor:'rgba(255,255,255,.08)'},
+      timeScale:{borderColor:'rgba(255,255,255,.08)',timeVisible:RES!=='D'&&RES!=='W'},
+      crosshair:{mode:0}
+    });
+    series = chart.addCandlestickSeries({
+      upColor:'#2ee6a6',downColor:'#ff5d73',borderVisible:false,wickUpColor:'#2ee6a6',wickDownColor:'#ff5d73'
+    });
+    new ResizeObserver(()=>chart.applyOptions({width:$("#chart").clientWidth})).observe($("#chart"));
+  }catch(e){ $("#charterr").textContent = "chart unavailable: " + (e.message||e); }
+}
+
+function candlesToSeries(d){
+  if (!d || d.s !== "ok" || !d.t) return [];
+  return d.t.map((t,i)=>({time:Number(t),open:d.o[i],high:d.h[i],low:d.l[i],close:d.c[i]}))
+            .sort((a,b)=>a.time-b.time);
+}
+
+async function loadCandles(){
+  ensureChart();
+  if (!series) return;  // chart lib failed to init; ensureChart already showed the reason
+  $("#charterr").textContent = "";
+  try{
+    let d;
+    if (OFFLINE){
+      d = (RES==="D"||RES==="W") ? OFFLINE.candles_daily : OFFLINE.candles_intraday;
+      if (!d) { $("#charterr").textContent = "No candle data in sample for "+RES; return; }
+    } else {
+      const count = (RES==="D"||RES==="W") ? 180 : 78;
+      const cost = Math.max(1, Math.ceil(count/1000));
+      d = await api(`/v1/stocks/candles/${RES}/${primary()}/`, {countback:count}, cost, "candles");
+    }
+    const data = candlesToSeries(d);
+    if (!data.length){ $("#charterr").textContent = "no_data for this resolution / symbol"; series.setData([]); return; }
+    series.setData(data);
+    chart.applyOptions({timeScale:{timeVisible:RES!=='D'&&RES!=='W'}});
+    chart.timeScale().fitContent();
+  }catch(e){ if(e.message!=="offline") $("#charterr").textContent = "candles: "+e.message; }
+}
+
+$("#reschips").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-res]"); if(!b) return;
+  RES = b.dataset.res;
+  [...$("#reschips").children].forEach(x=>x.classList.toggle("on", x===b));
+  loadCandles();
+});
+
+// ---------- orchestration ----------
+async function run(){
+  const syms = symbols();
+  // each call wrapped so one failure doesn't kill the rest
+  const safe = async (fn, label) => { try { return await fn(); } catch(e){ if(e.message!=="offline") console.warn(label, e.message); return null; } };
+
+  if (OFFLINE){
+    renderPrices(OFFLINE.prices); renderQuote(OFFLINE.quote); renderStatus(OFFLINE.status);
+    renderEarnings(OFFLINE.earnings); renderNews(OFFLINE.news); loadCandles();
+    $("#bannertext").innerHTML = "Offline mode — rendering <code>sample_data.json</code> captured by probe.py at " +
+      (OFFLINE._meta && OFFLINE._meta.generated || "?") + ". Freshness pills reflect that capture, not now.";
+    return;
+  }
+  if (!tokenEl.value.trim()){
+    $("#prices").innerHTML = `<span class="err">No token. Paste one (AAPL works token-less) or Load sample JSON.</span>`;
+  }
+  await safe(async()=>renderPrices(await api(`/v1/stocks/prices/`, {symbols:syms.join(",")}, syms.length, "prices")), "prices");
+  await safe(async()=>renderQuote(await api(`/v1/stocks/quotes/${primary()}/`, {"52week":"true"}, 1, "quote")), "quote");
+  await safe(async()=>renderStatus(await api(`/v1/markets/status/`, null, 1, "status")), "status");
+  await safe(async()=>renderEarnings(await api(`/v1/stocks/earnings/${primary()}/`, null, 1, "earnings")), "earnings");
+  await safe(async()=>renderNews(await api(`/v1/stocks/news/${primary()}/`, null, 1, "news")), "news");
+  await loadCandles();
+}
+
+$("#run").addEventListener("click", ()=>{ OFFLINE=null; creditsEstimate=0; run(); });
+
+// Ticker search — look up any symbol; it becomes primary (front of the list) and all panels re-point.
+function doSearch(){
+  const q = $("#search").value.trim().toUpperCase().replace(/[^A-Z.\-]/g,"");
+  if (!q) return;
+  OFFLINE = null;
+  const rest = symbols().filter(s => s !== q).slice(0, 4);
+  symEl.value = [q, ...rest].join(",");
+  localStorage.setItem("md_symbols", symEl.value);
+  run();
+}
+$("#searchbtn").addEventListener("click", doSearch);
+$("#search").addEventListener("keydown", e=>{ if(e.key==="Enter") doSearch(); });
+
+// offline JSON loader
+$("#loadsample").addEventListener("click", ()=>$("#filein").click());
+$("#filein").addEventListener("change", e=>{
+  const file = e.target.files[0]; if(!file) return;
+  const r = new FileReader();
+  r.onload = () => { try{ OFFLINE = JSON.parse(r.result); run(); }catch(err){ alert("Bad JSON: "+err.message); } };
+  r.readAsText(file);
+});
+
+// capture export
+$("#capture").addEventListener("click", downloadCapture);
+
+// auto-fetch AAPL on load so the page isn't empty (token-less demo symbol)
+window.addEventListener("load", ()=>{ ensureChart(); run(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Setups Board — marketdata.app eval · Moonboard</title>
+<script src="https://unpkg.com/lightweight-charts@4/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root{
+    --bg:#07090d; --bg-2:#0c1018; --panel-solid:#121826;
+    --border:rgba(255,255,255,.07); --border-2:rgba(255,255,255,.12);
+    --text:#e8edf6; --muted:#8b97ad; --dim:#5b6678;
+    --up:#2ee6a6; --down:#ff5d73; --accent:#5b8cff; --accent-2:#b07cff; --warn:#ffd166;
+    --chip:rgba(255,255,255,.06);
+    --mono:"SF Mono","JetBrains Mono","Roboto Mono",ui-monospace,monospace;
+    --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    --grad:linear-gradient(165deg,rgba(255,255,255,.045),rgba(20,26,38,.5) 62%);
+    --shadow:0 10px 26px -20px rgba(0,0,0,.9); --inset:inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:
+    radial-gradient(1200px 600px at 70% -10%,rgba(91,140,255,.10),transparent 60%),
+    radial-gradient(900px 500px at 0% 0%,rgba(176,124,255,.08),transparent 55%),var(--bg);
+    color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-decoration:none}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .up{color:var(--up)} .down{color:var(--down)} .muted{color:var(--muted)} .dim{color:var(--dim)}
+  .wrap{max-width:1100px;margin:0 auto;padding:18px 16px 90px}
+  header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  .dot{width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff,var(--accent));box-shadow:0 0 14px var(--accent)}
+  .brand{font-weight:800;font-size:18px}
+  .tag{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--accent-2);
+    border:1px solid var(--border-2);border-radius:999px;padding:3px 9px;background:var(--chip)}
+  .spacer{flex:1}
+  input,button{font-family:var(--sans);font-size:13px;color:var(--text);background:var(--panel-solid);
+    border:1px solid var(--border-2);border-radius:10px;padding:8px 10px;outline:none}
+  button{cursor:pointer;background:var(--grad),var(--panel-solid)} button:hover{border-color:var(--accent)}
+  .mock{font-size:12px;color:#ffe7a6;background:rgba(255,209,102,.08);border:1px solid rgba(255,209,102,.4);
+    border-radius:12px;padding:9px 13px;margin:10px 0 16px;line-height:1.5}
+  .board{display:flex;flex-direction:column;gap:10px}
+  .setup{display:grid;grid-template-columns:42px 1fr auto;gap:14px;align-items:center;cursor:pointer;
+    background:var(--grad),var(--panel-solid);border:1px solid var(--border);border-radius:16px;
+    padding:14px 16px;box-shadow:var(--shadow),var(--inset);transition:border-color .14s,transform .08s}
+  .setup:hover{border-color:var(--accent)} .setup:active{transform:translateY(1px)}
+  .rank{font-family:var(--mono);font-weight:800;font-size:20px;text-align:center;color:var(--accent)}
+  .rank small{display:block;font-size:9px;color:var(--dim);font-weight:600;letter-spacing:.3px}
+  .s-sym{font-weight:800;font-size:17px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .grade{font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;letter-spacing:.3px}
+  .gA{background:var(--up);color:#06140e} .gB{background:var(--accent);color:#fff} .gC{background:var(--warn);color:#1a1206}
+  .stype{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--accent-2);
+    border:1px solid var(--border-2);border-radius:999px;padding:2px 8px;background:var(--chip)}
+  .s-thesis{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.4}
+  .s-px{text-align:right;font-family:var(--mono)} .s-px .p{font-size:17px} .s-px .c{font-size:12px;margin-top:2px}
+  .score{height:5px;border-radius:999px;background:var(--chip);margin-top:7px;overflow:hidden;width:160px;max-width:34vw}
+  .score > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--up))}
+
+  /* detail sheet */
+  .sheet{position:fixed;inset:0;background:rgba(4,6,10,.66);backdrop-filter:blur(7px);z-index:40;
+    display:none;align-items:flex-end;justify-content:center}
+  .sheet.open{display:flex}
+  .sheetcard{width:100%;max-width:900px;max-height:94vh;overflow:auto;background:
+    linear-gradient(180deg,#0e1320,#0a0e16);border:1px solid var(--border-2);border-radius:22px 22px 0 0;
+    box-shadow:0 -20px 60px -20px #000;padding:18px 18px 40px}
+  @media(min-width:760px){.sheet{align-items:center}.sheetcard{border-radius:22px}}
+  .sheethead{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+  .sheethead .x{margin-left:auto;font-size:20px;cursor:pointer;color:var(--muted);background:none;border:none}
+  .d-sym{font-size:26px;font-weight:800;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .d-px{font-family:var(--mono);font-size:26px} .d-c{font-family:var(--mono);font-size:14px}
+  .rankbadge{font-size:11px;font-weight:800;color:#06140e;background:var(--up);border-radius:999px;padding:3px 10px}
+  .pill{display:inline-block;font-size:10px;font-weight:700;border-radius:999px;padding:2px 7px}
+  .pill.live{color:#07140f;background:var(--up)} .pill.delay{color:#1a1206;background:var(--warn)} .pill.stale{color:#fff;background:var(--down)}
+  .cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0}
+  @media(max-width:620px){.cards{grid-template-columns:1fr}}
+  .why{background:var(--chip);border:1px solid var(--border-2);border-radius:13px;padding:12px 13px}
+  .why h4{margin:0 0 5px;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--accent)}
+  .why.risk h4{color:var(--down)} .why p{margin:0;font-size:13px;color:var(--text);line-height:1.45}
+  .reschips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+  .reschips button{padding:5px 11px;font-size:12px;border-radius:999px}
+  .reschips button.on{background:linear-gradient(165deg,#2b3c66,#1a2540);border-color:var(--accent);color:#fff;font-weight:700}
+  #dchart{width:100%;height:280px}
+  .twocol{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
+  @media(max-width:680px){.twocol{grid-template-columns:1fr}}
+  .panel h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);
+    display:flex;align-items:center;gap:8px}
+  .lat{font-size:10px;font-family:var(--mono);color:var(--dim);border:1px solid var(--border-2);border-radius:999px;padding:1px 6px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:right;padding:6px 7px;border-bottom:1px solid var(--border)}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--dim);font-weight:600;font-size:10.5px;text-transform:uppercase}
+  .newsitem{padding:8px 0;border-bottom:1px solid var(--border)}
+  .newsitem a{font-weight:600;font-size:12.5px;line-height:1.35;display:block}
+  .newsitem .meta{font-size:10.5px;color:var(--dim);margin-top:3px}
+  .err{color:var(--down);font-size:12px;font-family:var(--mono)}
+  .foot{margin-top:20px;font-size:11px;color:var(--dim);line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="dot"></span><span class="brand">Setups Board</span>
+    <span class="tag">powered by marketdata.app</span>
+    <span class="spacer"></span>
+    <input id="token" type="password" placeholder="Bearer token (local)" autocomplete="off" style="width:150px" />
+    <button id="capture" title="Download what this session saw">⬇ Capture</button>
+    <a href="dashboard.html" style="align-self:center;font-size:12px;font-weight:600">← Eval dashboard</a>
+  </header>
+
+  <div class="mock">
+    <b>Mock ranking — real data.</b> The rank, grade, setup type, and thesis below are
+    <b>illustrative desk output</b> (what Gordon/the AI desk would generate), not a live signal engine.
+    The <b>prices, charts, earnings, and news are live from marketdata.app</b> — this shows how the new
+    data feels inside a real stock-detail surface. Tap a row.
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <div class="foot">
+    Live price strip via <code>/v1/stocks/prices/</code> (one batched call). Detail pulls candles +
+    quote + earnings + news per symbol. AAPL works token-less. Personal eval tool — not redistribution.
+  </div>
+</div>
+
+<!-- detail sheet -->
+<div class="sheet" id="sheet">
+  <div class="sheetcard" id="sheetcard">
+    <div class="sheethead">
+      <div>
+        <div class="d-sym"><span id="d-sym">—</span><span id="d-rank" class="rankbadge"></span><span id="d-type" class="stype"></span></div>
+        <div style="margin-top:6px"><span id="d-px" class="d-px">—</span> <span id="d-c" class="d-c"></span> <span id="d-fresh"></span></div>
+      </div>
+      <button class="x" id="closebtn" aria-label="Close">✕</button>
+    </div>
+
+    <div class="cards" id="d-why"></div>
+
+    <div class="panel">
+      <h3>Chart <span class="lat" id="lat-candles">—</span></h3>
+      <div class="reschips" id="reschips">
+        <button data-res="15">15m</button><button data-res="H">1H</button>
+        <button data-res="D" class="on">1D</button><button data-res="W">1W</button>
+      </div>
+      <div id="dchart"></div>
+      <div id="dcharterr" class="err"></div>
+    </div>
+
+    <div class="twocol">
+      <div class="panel">
+        <h3>Quote <span class="lat" id="lat-quote">—</span></h3>
+        <div id="d-quote"><span class="dim">—</span></div>
+      </div>
+      <div class="panel">
+        <h3>Earnings <span class="lat" id="lat-earnings">—</span></h3>
+        <div id="d-earnings"><span class="dim">—</span></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:14px">
+      <h3>News <span class="lat" id="lat-news">—</span></h3>
+      <div id="d-news"><span class="dim">—</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const BASE = "https://api.marketdata.app";
+const tokenEl = $("#token");
+tokenEl.value = localStorage.getItem("md_token") || "";
+tokenEl.addEventListener("change", ()=>localStorage.setItem("md_token", tokenEl.value.trim()));
+
+// ---- Mock setups (ranking + thesis are illustrative; market data is live) ----
+const SETUPS = [
+  {sym:"NVDA", grade:"A", gc:"gA", type:"Momentum continuation", score:94,
+    thesis:"AI demand still outrunning supply; holding the 20-day after each flush.",
+    why:{
+      catalyst:"Data-center capex guides keep getting revised up; next print is the catalyst.",
+      technical:"Higher lows on the 20-day EMA, coiling under prior high — breakout sets up a measured move.",
+      rank:"#1 — strongest combination of trend, relative strength, and a near-term catalyst.",
+      risk:"Crowded long; a hot CPI or rate scare hits high-multiple names first. Size accordingly."}},
+  {sym:"PLTR", grade:"A", gc:"gA", type:"Breakout", score:88,
+    thesis:"Commercial bookings inflecting; base breakout on volume expansion.",
+    why:{
+      catalyst:"US commercial revenue acceleration + new gov contracts — narrative momentum.",
+      technical:"Clean break of a multi-week base on rising volume; prior resistance now support.",
+      rank:"#2 — best risk/reward entry: tight stop under the breakout pivot.",
+      risk:"Rich valuation; gives back fast on any growth wobble. Respect the pivot stop."}},
+  {sym:"AMD", grade:"B", gc:"gB", type:"Pullback buy", score:79,
+    thesis:"MI-series ramp; orderly pullback into rising 50-day.",
+    why:{
+      catalyst:"Accelerator share gains vs the leader; supply commitments from hyperscalers.",
+      technical:"Pulled back to the rising 50-day with shrinking volume — textbook re-load zone.",
+      rank:"#3 — strong story, slightly behind NVDA on relative strength.",
+      risk:"Second fiddle in AI GPUs; if the leader stalls, AMD stalls harder."}},
+  {sym:"SOFI", grade:"B", gc:"gB", type:"Earnings-run", score:72,
+    thesis:"Member growth + GAAP profitability story heading into the print.",
+    why:{
+      catalyst:"Sequential member adds and net-interest margin — print is the binary event.",
+      technical:"Reclaimed the 200-day; building a flag into earnings.",
+      rank:"#4 — higher-beta swing; pre-earnings momentum trade, not a hold-through.",
+      risk:"Rate-sensitive lender; guidance miss gaps it down. Earnings = gap risk."}},
+  {sym:"MSFT", grade:"B", gc:"gB", type:"Trend / core", score:70,
+    thesis:"Azure + Copilot monetization; lowest-drama way to own the AI trend.",
+    why:{
+      catalyst:"Azure growth re-acceleration and Copilot seat attach across the install base.",
+      technical:"Steady uptrend, low volatility — a base-hit, not a home run.",
+      rank:"#5 — quality anchor; ranks lower only because the move is slower.",
+      risk:"Mega-cap inertia; big capex is pressuring margins near-term."}},
+  {sym:"TSLA", grade:"C", gc:"gC", type:"Mean-reversion", score:58,
+    thesis:"Oversold bounce setup; energy + FSD optionality, choppy tape.",
+    why:{
+      catalyst:"Energy storage growth and FSD/robotaxi optionality — sentiment-driven.",
+      technical:"Deeply oversold into support; bounce candidate, trend still unproven.",
+      rank:"#6 — lowest-conviction: a trade, not a setup you marry.",
+      risk:"Headline whipsaw and delivery-number sensitivity; wide stops needed."}}
+];
+const SYMS = SETUPS.map(s=>s.sym);
+const bySym = Object.fromEntries(SETUPS.map((s,i)=>[s.sym,{...s,rank:i+1}]));
+
+const fmt=(n,d=2)=>(n==null||isNaN(n))?"—":Number(n).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const sign=n=>n>0?"+":"";
+
+const CAPTURE={calls:[]};
+function downloadCapture(){
+  if(!CAPTURE.calls.length){ alert("Nothing recorded yet — tap a ticker first."); return; }
+  const tok=tokenEl.value.trim();
+  const payload={_meta:{source:"setups.html capture bridge",generated:new Date().toISOString(),
+    tokenPresent:!!tok,note:"Real browser-side API behavior from the setups board."},calls:CAPTURE.calls};
+  const stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`setups-capture-${stamp}.json`;
+  document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(a.href);
+}
+async function api(path, params, label=""){
+  const url=new URL(BASE+path);
+  if(params) Object.entries(params).forEach(([k,v])=>url.searchParams.set(k,v));
+  const headers={Accept:"application/json"};
+  const tok=tokenEl.value.trim(); if(tok) headers.Authorization="Bearer "+tok;
+  const t0=performance.now();
+  const resp=await fetch(url,{headers});
+  const ms=Math.round(performance.now()-t0);
+  if(label){const el=document.getElementById("lat-"+label); if(el) el.textContent=ms+"ms"+(resp.status===203?" · 203":"");}
+  const rec={ts:new Date().toISOString(),endpoint:path,params:params||null,label,status:resp.status,latencyMs:ms};
+  if(!(resp.status===200||resp.status===203)){
+    let m=resp.status+" "+resp.statusText;
+    try{const j=await resp.json(); if(j.errmsg)m+=" — "+j.errmsg;}catch(e){}
+    rec.ok=false; rec.error=m; CAPTURE.calls.push(rec);
+    throw new Error(m);
+  }
+  const body=await resp.json();
+  rec.ok=true; rec.body=body; CAPTURE.calls.push(rec);
+  return body;
+}
+function freshness(epoch){
+  if(!epoch) return {cls:"delay",txt:"no ts"};
+  const age=Date.now()/1000-Number(epoch);
+  if(age<120) return {cls:"live",txt:"LIVE"};
+  if(age<20*60) return {cls:"delay",txt:`~${Math.round(age/60)}m`};
+  if(age<36*3600) return {cls:"stale",txt:`~${(age/3600).toFixed(1)}h`};
+  return {cls:"stale",txt:`${(age/86400).toFixed(1)}d`};
+}
+
+// ---- board ----
+function renderBoard(prices){
+  const pmap={};
+  if(prices&&prices.s==="ok"&&prices.symbol){
+    prices.symbol.forEach((s,i)=>pmap[s]={mid:prices.mid&&prices.mid[i],chg:prices.changepct?prices.changepct[i]*100:null});
+  }
+  $("#board").innerHTML = SETUPS.map((s,i)=>{
+    const p=pmap[s.sym]||{}; const up=(p.chg||0)>=0;
+    return `<div class="setup" data-sym="${s.sym}">
+      <div class="rank">${i+1}<small>RANK</small></div>
+      <div>
+        <div class="s-sym">${s.sym}<span class="grade ${s.gc}">${s.grade}</span><span class="stype">${s.type}</span></div>
+        <div class="s-thesis">${s.thesis}</div>
+        <div class="score"><i style="width:${s.score}%"></i></div>
+      </div>
+      <div class="s-px">
+        <div class="p num">${p.mid!=null?fmt(p.mid):"—"}</div>
+        <div class="c num ${up?'up':'down'}">${p.chg!=null?sign(p.chg)+fmt(p.chg)+"%":""}</div>
+      </div>
+    </div>`;
+  }).join("");
+  document.querySelectorAll(".setup").forEach(el=>el.addEventListener("click",()=>openDetail(el.dataset.sym)));
+}
+
+async function loadBoard(){
+  try{ renderBoard(await api("/v1/stocks/prices/",{symbols:SYMS.join(",")})); }
+  catch(e){ renderBoard(null); console.warn("prices",e.message); }
+}
+
+// ---- detail sheet ----
+let chart, series, CUR="AAPL", RES="D";
+function ensureChart(){
+  if(series) return;  // ready only once the series exists (not just the chart)
+  try{
+    if(!chart) chart=LightweightCharts.createChart($("#dchart"),{
+      layout:{background:{type:'solid',color:'transparent'},textColor:'#8b97ad',fontFamily:'var(--mono)'},
+      grid:{vertLines:{color:'rgba(255,255,255,.04)'},horzLines:{color:'rgba(255,255,255,.04)'}},
+      rightPriceScale:{borderColor:'rgba(255,255,255,.08)'},
+      timeScale:{borderColor:'rgba(255,255,255,.08)',timeVisible:false},crosshair:{mode:0}});
+    series=chart.addCandlestickSeries({upColor:'#2ee6a6',downColor:'#ff5d73',borderVisible:false,wickUpColor:'#2ee6a6',wickDownColor:'#ff5d73'});
+    new ResizeObserver(()=>chart.applyOptions({width:$("#dchart").clientWidth})).observe($("#dchart"));
+  }catch(e){ $("#dcharterr").textContent="chart unavailable: "+(e.message||e); }
+}
+async function loadDetailChart(){
+  ensureChart(); if(!series) return; $("#dcharterr").textContent="";
+  try{
+    const count=(RES==="D"||RES==="W")?180:78;
+    const d=await api(`/v1/stocks/candles/${RES}/${CUR}/`,{countback:count},"candles");
+    if(!d||d.s!=="ok"||!d.t){ $("#dcharterr").textContent="no_data"; series.setData([]); return; }
+    series.setData(d.t.map((t,i)=>({time:Number(t),open:d.o[i],high:d.h[i],low:d.l[i],close:d.c[i]})).sort((a,b)=>a.time-b.time));
+    chart.applyOptions({timeScale:{timeVisible:RES!=='D'&&RES!=='W'}}); chart.timeScale().fitContent();
+  }catch(e){ $("#dcharterr").textContent="candles: "+e.message; }
+}
+$("#reschips").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-res]"); if(!b) return;
+  RES=b.dataset.res; [...$("#reschips").children].forEach(x=>x.classList.toggle("on",x===b));
+  loadDetailChart();
+});
+
+async function openDetail(sym){
+  CUR=sym; RES="D";
+  const s=bySym[sym];
+  [...$("#reschips").children].forEach(x=>x.classList.toggle("on",x.dataset.res==="D"));
+  $("#d-sym").textContent=sym;
+  $("#d-rank").textContent="Board #"+s.rank+" · "+s.grade;
+  $("#d-type").textContent=s.type;
+  $("#d-px").textContent="—"; $("#d-c").textContent=""; $("#d-fresh").innerHTML="";
+  $("#d-why").innerHTML=`
+    <div class="why"><h4>Catalyst — why it goes up</h4><p>${s.why.catalyst}</p></div>
+    <div class="why"><h4>Technical setup</h4><p>${s.why.technical}</p></div>
+    <div class="why"><h4>Why it ranks #${s.rank}</h4><p>${s.why.rank}</p></div>
+    <div class="why risk"><h4>Risk</h4><p>${s.why.risk}</p></div>`;
+  $("#d-quote").innerHTML='<span class="dim">loading…</span>';
+  $("#d-earnings").innerHTML='<span class="dim">loading…</span>';
+  $("#d-news").innerHTML='<span class="dim">loading…</span>';
+  ["candles","quote","earnings","news"].forEach(l=>{const e=document.getElementById("lat-"+l); if(e)e.textContent="—";});
+  $("#sheet").classList.add("open"); document.body.style.overflow="hidden";
+
+  loadDetailChart();
+  // price header
+  api("/v1/stocks/prices/",{symbols:sym}).then(d=>{
+    if(d&&d.s==="ok"){
+      const chg=d.changepct?d.changepct[0]*100:null, up=(chg||0)>=0;
+      $("#d-px").textContent=fmt(d.mid&&d.mid[0]);
+      $("#d-c").innerHTML=`<span class="${up?'up':'down'}">${sign(chg)}${fmt(chg)}%</span>`;
+      const f=freshness(d.updated&&d.updated[0]); $("#d-fresh").innerHTML=`<span class="pill ${f.cls}">${f.txt}</span>`;
+    }
+  }).catch(()=>{});
+  api(`/v1/stocks/quotes/${sym}/`,{"52week":"true"},"quote").then(renderDQuote).catch(e=>$("#d-quote").innerHTML=`<span class="err">${e.message}</span>`);
+  api(`/v1/stocks/earnings/${sym}/`,null,"earnings").then(renderDEarnings).catch(e=>$("#d-earnings").innerHTML=`<span class="err">${e.message}</span>`);
+  api(`/v1/stocks/news/${sym}/`,null,"news").then(renderDNews).catch(e=>$("#d-news").innerHTML=`<span class="err">${e.message}</span>`);
+}
+function renderDQuote(d){
+  if(!d||d.s!=="ok"){$("#d-quote").innerHTML=`<span class="err">${d&&d.errmsg||"no data"}</span>`;return;}
+  const i=0,chg=d.changepct?d.changepct[i]*100:null;
+  const row=(k,v)=>`<tr><td>${k}</td><td class="num">${v}</td></tr>`;
+  $("#d-quote").innerHTML=`<table>
+    ${row("Last",fmt(d.last&&d.last[i]))}
+    ${row("Bid / Ask",`${fmt(d.bid&&d.bid[i])} / ${fmt(d.ask&&d.ask[i])}`)}
+    ${row("Change",`<span class="${(chg||0)>=0?'up':'down'}">${sign(chg)}${fmt(chg)}%</span>`)}
+    ${row("Volume",(d.volume&&d.volume[i]||0).toLocaleString())}
+    ${d["52weekHigh"]?row("52w H/L",`${fmt(d["52weekHigh"][i])} / ${fmt(d["52weekLow"][i])}`):""}
+  </table><div class="dim" style="font-size:10.5px;margin-top:5px">quotes are 15-min delayed at best</div>`;
+}
+function renderDEarnings(d){
+  if(!d||d.s!=="ok"){$("#d-earnings").innerHTML=`<span class="err">${d&&d.errmsg||"no data"}</span>`;return;}
+  const n=(d.fiscalYear||[]).length; let rows="";
+  for(let i=Math.max(0,n-4);i<n;i++){
+    const sp=d.surpriseEPSpct?d.surpriseEPSpct[i]*100:null;
+    rows+=`<tr><td>FY${d.fiscalYear[i]} Q${d.fiscalQuarter[i]}</td>
+      <td class="num">${fmt(d.reportedEPS&&d.reportedEPS[i])}</td>
+      <td class="num">${fmt(d.estimatedEPS&&d.estimatedEPS[i])}</td>
+      <td class="num ${(sp||0)>=0?'up':'down'}">${sp==null?'—':sign(sp)+fmt(sp)+'%'}</td></tr>`;
+  }
+  $("#d-earnings").innerHTML=`<table><thead><tr><th>Period</th><th>Rep.</th><th>Est.</th><th>Surp.</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function renderDNews(d){
+  if(!d||d.s!=="ok"){$("#d-news").innerHTML=`<span class="err">${d&&d.errmsg||"no data"}</span>`;return;}
+  const h=d.headline||[]; let html="";
+  for(let i=0;i<Math.min(h.length,5);i++){
+    const url=d.source&&d.source[i];
+    const host=url?(()=>{try{return new URL(url).hostname.replace('www.','')}catch(e){return''}})():"";
+    const dt=d.publicationDate?new Date(Number(d.publicationDate[i])*1000).toLocaleDateString():"";
+    html+=`<div class="newsitem"><a href="${url||'#'}" target="_blank" rel="noopener">${h[i]}</a><div class="meta">${host} · ${dt}</div></div>`;
+  }
+  $("#d-news").innerHTML=html||`<span class="dim">no headlines</span>`;
+}
+function closeDetail(){ $("#sheet").classList.remove("open"); document.body.style.overflow=""; }
+$("#closebtn").addEventListener("click",closeDetail);
+$("#sheet").addEventListener("click",e=>{ if(e.target.id==="sheet") closeDetail(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeDetail(); });
+
+$("#capture").addEventListener("click",downloadCapture);
+window.addEventListener("load",loadBoard);
+</script>
+</body>
+</html>
